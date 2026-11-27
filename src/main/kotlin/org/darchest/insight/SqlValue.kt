@@ -48,10 +48,25 @@ abstract class SqlValue<javaType: Any, sqlT: SqlType>(val javaClass: Class<javaT
 	var innerColumnsGetted = false
 
 	fun innerColumns(array: MutableCollection<SqlValue<*, *>>) {
+		if (array is DependencyTraversal) {
+			if (array.visited.add(this)) fillByInnerColumns(array)
+			return
+		}
 		if (!innerColumnsGetted) {
 			innerColumnsGetted = true
 			fillByInnerColumns(array)
 		}
+	}
+
+	/** Physical inputs, including join keys. Independent of the SQL builder's traversal state. */
+	fun referencedColumns(): Set<TableColumn<*, *>> {
+		val traversal = DependencyTraversal()
+		innerColumns(traversal)
+		return traversal.filterIsInstance<TableColumn<*, *>>().toSet()
+	}
+
+	private class DependencyTraversal : ArrayList<SqlValue<*, *>>() {
+		val visited = mutableSetOf<SqlValue<*, *>>()
 	}
 
 	open fun fillByInnerColumns(array: MutableCollection<SqlValue<*, *>>) { }
